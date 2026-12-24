@@ -60,7 +60,7 @@ public sealed class ClipboardModule : IIslandModule, IRestingFaceProvider
         _settings = host.LoadSettings<ClipboardSettings>(Id);
         _store = new ClipboardStore(host.DataDirectory(Id));
         _items.Clear();
-        _items.AddRange(_store.Load().OrderByDescending(i => i.Time));
+        _items.AddRange(_store.Load(m => host.Log(Id, m)).OrderByDescending(i => i.Time));
         _store.SweepOrphans(_items);
 
         _fmtExclude = RegisterClipboardFormat("ExcludeClipboardContentFromMonitorProcessing");
