@@ -19,6 +19,7 @@ public sealed class AgentsModule : IIslandModule, IRestingFaceProvider
 {
     private const string Prefix = "http://127.0.0.1:47321/";
     private const int MaxBody = 256 * 1024;
+    private static readonly TimeSpan BodyTimeout = TimeSpan.FromSeconds(2);
     private const int MaxSessions = 32;
     private const int MaxField = 300;
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(30);
@@ -110,7 +111,8 @@ public sealed class AgentsModule : IIslandModule, IRestingFaceProvider
                           && IPAddress.IsLoopback(req.RemoteEndPoint.Address)
                           && req.Headers["Origin"] == null && req.Headers["Sec-Fetch-Mode"] == null;
                 if (ok && req.ContentLength64 <= MaxBody)
-                    body = await ReadBody(req.InputStream).ConfigureAwait(false);
+                    // Requests are served one at a time: a client stuck mid-body must not hold up the next hooks.
+                    body = await ReadBody(req.InputStream).WaitAsync(BodyTimeout).ConfigureAwait(false);
                 ctx.Response.StatusCode = ok ? 200 : 404;
                 ctx.Response.ContentLength64 = 0;
                 ctx.Response.Close();

@@ -56,6 +56,8 @@ internal sealed class ClipboardStore
     private readonly string _file;
     private readonly object _writeGate = new();
     private long _version;
+    private bool _unreadable; // history.json was there but didn't load: keep the images
+    private volatile bool _needsBackup;
 
     public ClipboardStore(string dataDir)
     {
@@ -67,15 +69,21 @@ internal sealed class ClipboardStore
     public string DataDir { get; }
     public string ImagesDir { get; }
 
-    public List<ClipItem> Load()
+    public List<ClipItem> Load(Action<string>? log = null)
     {
         try
         {
             if (!File.Exists(_file)) return new();
-            var h = JsonSerializer.Deserialize<ClipboardHistory>(File.ReadAllText(_file), Json);
-            return h?.Items?.Where(i => i != null).ToList() ?? new();
+            var h = JsonSerializer.Deserialize<ClipboardHistory>(Isola.Core.JsonStore.ReadWithRetry(_file), Json);
+            return h?.Items?.Where(i => i != null).ToList() ?? throw new JsonException();
         }
-        catch { return new(); }
+        catch (Exception ex)
+        {
+            _unreadable = true;
+            _needsBackup = !Isola.Core.JsonStore.TryBackup(_file);
+            log?.Invoke($"cronologia illeggibile ({ex.GetType().Name}): immagini non ripulite");
+            return new();
+        }
     }
 
     public void Save(IReadOnlyList<ClipItem> items, Action<string>? log)
@@ -91,6 +99,11 @@ internal sealed class ClipboardStore
                 if (v != Interlocked.Read(ref _version)) return; // a newer snapshot is coming
                 try
                 {
+                    if (_needsBackup)
+                    {
+                        if (!Isola.Core.JsonStore.TryBackup(_file)) { log?.Invoke("cronologia non salvata: il file vecchio non è ancora copiabile"); return; }
+                        _needsBackup = false;
+                    }
                     var json = JsonSerializer.Serialize(new ClipboardHistory { Items = snapshot }, Json);
                     Directory.CreateDirectory(DataDir);
                     Isola.Core.JsonStore.WriteAtomic(_file, json);
@@ -121,7 +134,9 @@ internal sealed class ClipboardStore
     {
         try
         {
-            if (!Directory.Exists(ImagesDir)) return;
+            if (_unreadable || !Directory.Exists(ImagesDir)) return;
+            // A set-aside history may still name images the new one doesn't know about.
+            if (Directory.EnumerateFiles(DataDir, Path.GetFileName(_file) + "*.bad").Any()) return;
             var keep = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var i in items.Where(i => i.Kind == ClipKind.Image))
             {

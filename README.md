@@ -46,7 +46,7 @@ Impostazioni › Agenti › **Collega Claude Code** aggiunge a `~/.claude/settin
 
 ## Privacy
 
-Niente account, niente telemetria. Vanno in rete solo: i testi (se li accendi), il meteo, Spotify (se lo colleghi). Appunti, file e notifiche restano sul PC. I log non contengono nomi di app, dispositivi o percorsi.
+Niente account, niente telemetria. Vanno in rete solo: i testi (se li accendi), il meteo, Spotify (se lo colleghi) e, se accendi «Appunti condivisi» (spento di base), il testo e le immagini nuovi che copi, mandati al tuo altro computer attraverso Tailscale. File, notifiche e, a condivisione spenta, appunti restano sul PC. I log non contengono nomi di app, dispositivi o percorsi.
 
 ## Com'è fatto
 
